@@ -95,8 +95,25 @@ function isDOCTYPEStart(xml: string, i: number): boolean {
   return d === 100 && o === 111 && c === 99 && t === 116 && y === 121 && p === 112 && e === 101
 }
 
+// Check the reference while scanning text or attributes. CDATA and comments are literal.
+const referencePattern = /&(?:amp|lt|gt|apos|quot|#([0-9]+)|#x([0-9a-fA-F]+));/y
+
+function referenceEnd(xml: string, start: number): number {
+  referencePattern.lastIndex = start
+  const match = referencePattern.exec(xml)
+  if (!match) return -1
+  const numeric = match[1] !== undefined || match[2] !== undefined
+  if (numeric) {
+    const code = match[1] !== undefined ? Number(match[1]) : Number.parseInt(match[2], 16)
+    if (!(code === 9 || code === 10 || code === 13 || (code >= 0x20 && code <= 0xD7FF)
+      || (code >= 0xE000 && code <= 0xFFFD) || (code >= 0x10000 && code <= 0x10FFFF))) return -1
+  }
+  return referencePattern.lastIndex
+}
+
 export function validate(xml: string, options?: Partial<ValidatorOptions>): true | ValidationError {
   const opts = { ...defaultValidatorOptions, ...options }
+  const disallowDoctype = opts.allowDoctype === false
   const len = xml.length
   let i = 0
 
@@ -132,9 +149,16 @@ export function validate(xml: string, options?: Partial<ValidatorOptions>): true
       if (tagStack.length === 0) {
         return makeError('InvalidXml', 'Text content outside root element', xml, i)
       }
-      // Skip text content
-      while (i < len && xml.charCodeAt(i) !== 60)
-        i++
+      while (i < len && xml.charCodeAt(i) !== 60) {
+        if (disallowDoctype && xml.charCodeAt(i) === 38) {
+          const end = referenceEnd(xml, i)
+          if (end === -1) return makeError('InvalidReference', 'Invalid XML character or entity reference', xml, i)
+          i = end
+        }
+        else {
+          i++
+        }
+      }
       continue
     }
 
@@ -173,6 +197,7 @@ export function validate(xml: string, options?: Partial<ValidatorOptions>): true
 
     // DOCTYPE: <!DOCTYPE
     if (isDOCTYPEStart(xml, i)) {
+      if (disallowDoctype) return makeError('DisallowedDoctype', 'XML document types are disabled', xml, i - 1)
       i += 8
       let depth = 1
       while (i < len && depth > 0) {
@@ -310,8 +335,19 @@ export function validate(xml: string, options?: Partial<ValidatorOptions>): true
         if (quoteChar !== 34 && quoteChar !== 39) // " or '
           return makeError('InvalidAttr', `Attribute value must be quoted for '${attrName}'`, xml, i)
         i++
-        while (i < len && xml.charCodeAt(i) !== quoteChar)
-          i++
+        while (i < len && xml.charCodeAt(i) !== quoteChar) {
+          const valueChar = xml.charCodeAt(i)
+          if (disallowDoctype && valueChar === 60)
+            return makeError('InvalidAttr', `Unescaped '<' in attribute '${attrName}'`, xml, i)
+          if (disallowDoctype && valueChar === 38) {
+            const end = referenceEnd(xml, i)
+            if (end === -1) return makeError('InvalidReference', 'Invalid XML character or entity reference', xml, i)
+            i = end
+          }
+          else {
+            i++
+          }
+        }
         if (i >= len)
           return makeError('InvalidAttr', `Unclosed attribute value for '${attrName}'`, xml, i - 1)
         i++ // skip closing quote

@@ -141,6 +141,29 @@ describe('XMLValidator - valid XML', () => {
 // Invalid XML structures
 // ============================================================================
 
+describe('DTD-free XML', () => {
+  const options = { allowDoctype: false }
+
+  test('rejects a document type and leaves default validation unchanged', () => {
+    const document = '<!DOCTYPE rss><rss/>'
+    expectInvalid(document, 'DisallowedDoctype', options)
+    expectValid(document)
+  })
+
+  test('accepts XML references in text and attributes, and raw ampersands in literal sections', () => {
+    expectValid('<rss title="&lt; &amp; &#x1F680;">&apos;&quot;&gt;&#65;<!-- &unknown; --><![CDATA[&unknown;]]></rss>', options)
+  })
+
+  test('reports malformed, undefined and out-of-range references', () => {
+    for (const reference of ['&', '&unknown;', '&#;', '&#x;', '&#0;', '&#xD800;', '&#x110000;']) {
+      expectInvalid(`<rss>${reference}</rss>`, 'InvalidReference', options)
+      expectInvalid(`<rss title="${reference}"/>`, 'InvalidReference', options)
+    }
+    expectInvalid('<rss title="<"/>', 'InvalidAttr', options)
+    expect(XMLValidator('<rss>\n&missing;</rss>', options)).toMatchObject({ err: { line: 2, col: 1 } })
+  })
+})
+
 describe('XMLValidator - invalid XML', () => {
   describe('tag errors', () => {
     test('mismatched tags', () => expectInvalid('<root></wrong>', 'InvalidTag'))

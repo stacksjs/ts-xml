@@ -151,6 +151,8 @@ export interface ValidationError {
 }
 
 export interface ValidatorOptions {
+  /** Reject document types and references other than the five predefined XML entities and valid numeric references. */
+  allowDoctype?: boolean
   allowBooleanAttributes: boolean
   unpairedTags: string[]
 }

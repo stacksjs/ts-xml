@@ -82,6 +82,8 @@ else {
 }
 ```
 
+For XML formats that do not use a document type, such as external RSS and Atom feeds, pass `{ allowDoctype: false }` to reject DTDs and accept only predefined XML entities and valid numeric character references.
+
 ### Preserve Element Order
 
 ```ts
