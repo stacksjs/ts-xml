@@ -1,3 +1,26 @@
+[Compare changes](https://github.com/stacksjs/ts-xml/compare/v0.1.2...HEAD)
+
+## ✨ Features
+
+- **validator**: validate DTD-free XML documents ([ea86195](https://github.com/stacksjs/ts-xml/commit/ea86195)) _(by Chris)_ ([stacksjs/postline#289](https://github.com/stacksjs/postline/issues/289))
+
+## 🐛 Bug Fixes
+
+- **install**: make contributor hooks opt-in ([615861b](https://github.com/stacksjs/ts-xml/commit/615861b)) _(by Chris)_
+
+## 💚 Continuous Integration
+
+- name the Pantry publish token PANTRY_TOKEN ([23fcc50](https://github.com/stacksjs/ts-xml/commit/23fcc50)) _(by Chris)_
+
+## 🔧 Chores
+
+- run bun-git-hooks and @stacksjs/logsmith, not the unrelated npm 'git-hooks' and 'logsmith' ([b5b1b39](https://github.com/stacksjs/ts-xml/commit/b5b1b39)) _(by Chris)_
+- release through @stacksjs/bumpx, not the unrelated npm 'bumpx' ([9a4a4c4](https://github.com/stacksjs/ts-xml/commit/9a4a4c4)) _(by Chris)_
+
+## Contributors
+
+- _Chris_
+
 [Compare changes](https://github.com/stacksjs/ts-xml/compare/v0.1.1...v0.1.2)
 
 ## 🐛 Bug Fixes
