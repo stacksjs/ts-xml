@@ -35,6 +35,17 @@ function isNameChar(ch: number): boolean {
     || (ch >= 0x203F && ch <= 0x2040)
 }
 
+// Names come from the document, so a name like `constructor` or `__proto__` must stay a plain
+// own key: never read back a member of Object.prototype, never go through the __proto__ setter.
+const hasOwn = Object.prototype.hasOwnProperty
+
+function setOwn(obj: Record<string, unknown>, key: string, value: unknown): void {
+  if (key === '__proto__')
+    Object.defineProperty(obj, key, { value, writable: true, enumerable: true, configurable: true })
+  else
+    obj[key] = value
+}
+
 // Pre-compiled regexes for parseValue
 const RE_HEX = /^0x[\da-fA-F]+$/
 const RE_SCIENTIFIC = /^[+-]?\d+(\.\d+)?[eE][+-]?\d+$/
@@ -261,7 +272,7 @@ export class XMLParser {
             value = this.entityDecoder.decodeEntities(value)
           if (attrProcessor)
             value = attrProcessor(attrName, value, jPath) ?? value
-          outAttrs[attrName] = value
+          setOwn(outAttrs, attrName, value)
           count++
           if (pos < len)
             pos++ // skip closing quote
@@ -269,7 +280,7 @@ export class XMLParser {
       }
       else {
         // Boolean attribute
-        outAttrs[attrName] = 'true'
+        setOwn(outAttrs, attrName, 'true')
         count++
       }
     }
@@ -380,20 +391,20 @@ export class XMLParser {
   }
 
   private addToObj(obj: Record<string, unknown>, key: string, value: unknown, jPath: string, isLeaf: boolean, isAttribute: boolean): void {
-    const existing = obj[key]
+    const existing = hasOwn.call(obj, key) ? obj[key] : undefined
     if (existing !== undefined) {
       if (!Array.isArray(existing)) {
-        obj[key] = [existing, value]
+        setOwn(obj, key, [existing, value])
       }
       else {
         (existing as unknown[]).push(value)
       }
     }
     else if (this.options.isArray?.(key, jPath, isLeaf, isAttribute)) {
-      obj[key] = [value]
+      setOwn(obj, key, [value])
     }
     else {
-      obj[key] = value
+      setOwn(obj, key, value)
     }
   }
 
@@ -886,7 +897,7 @@ export class XMLParser {
         const attrKey = ':@'
         orderedNode[attrKey] = {}
         for (const name in attrs) {
-          orderedNode[attrKey][this._attrPrefix + name] = this.parseAttributeValue(attrs[name])
+          setOwn(orderedNode[attrKey], this._attrPrefix + name, this.parseAttributeValue(attrs[name]))
         }
       }
 
@@ -917,13 +928,13 @@ export class XMLParser {
     if (this._attrsGroupName) {
       const group: Record<string, unknown> = {}
       for (const name in attrs) {
-        group[prefix + name] = this.parseAttributeValue(attrs[name])
+        setOwn(group, prefix + name, this.parseAttributeValue(attrs[name]))
       }
       obj[this._attrsGroupName] = group
     }
     else {
       for (const name in attrs) {
-        obj[prefix + name] = this.parseAttributeValue(attrs[name])
+        setOwn(obj, prefix + name, this.parseAttributeValue(attrs[name]))
       }
     }
   }
@@ -960,7 +971,7 @@ export class XMLParser {
             const valueStart = i
             while (i < len && content.charCodeAt(i) !== quote)
               i++
-            attrs[name] = content.substring(valueStart, i)
+            setOwn(attrs, name, content.substring(valueStart, i))
             if (i < len)
               i++
           }

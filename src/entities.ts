@@ -236,8 +236,11 @@ const htmlEntities: Record<string, string> = {
   tilde: '\u02DC',
 }
 
+const hasOwn = Object.prototype.hasOwnProperty
+
 export class EntityDecoder {
-  private customEntities: Record<string, string> = {}
+  // No prototype: a name like `constructor` or `__proto__` must not find an inherited member
+  private customEntities: Record<string, string> = Object.create(null)
   private useHtmlEntities: boolean
 
   constructor(useHtmlEntities: boolean = false) {
@@ -323,8 +326,13 @@ export class EntityDecoder {
             else if (e0 === 97 && elen === 4) // apos
               replacement = entity === 'apos' ? '\'' : undefined
           }
-          if (replacement === undefined)
-            replacement = xmlEntities[entity] ?? (this.useHtmlEntities ? htmlEntities[entity] : undefined)
+          if (replacement === undefined) {
+            // Own keys only: `&constructor;` must stay as written, not become Object.prototype.constructor
+            if (hasOwn.call(xmlEntities, entity))
+              replacement = xmlEntities[entity]
+            else if (this.useHtmlEntities && hasOwn.call(htmlEntities, entity))
+              replacement = htmlEntities[entity]
+          }
         }
         if (replacement !== undefined) {
           result += replacement

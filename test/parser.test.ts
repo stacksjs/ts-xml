@@ -753,6 +753,75 @@ describe('XMLParser - edge cases', () => {
   })
 })
 
+describe('XMLParser - names that match Object.prototype members', () => {
+  test('single <constructor>, <toString>, <valueOf> are plain values', () => {
+    const r = new XMLParser().parse('<r><constructor>a</constructor><toString>b</toString><valueOf>2</valueOf></r>') as any
+    expect(r.r).toEqual({ constructor: 'a', toString: 'b', valueOf: 2 })
+    expect(Object.keys(r.r)).toEqual(['constructor', 'toString', 'valueOf'])
+  })
+
+  test('repeated <constructor> still becomes an array', () => {
+    const r = new XMLParser().parse('<r><constructor>a</constructor><constructor>b</constructor></r>') as any
+    expect(r.r.constructor).toEqual(['a', 'b'])
+  })
+
+  test('isArray applies to <constructor>', () => {
+    const r = new XMLParser({ isArray: name => name === 'constructor' }).parse('<r><constructor>a</constructor></r>') as any
+    expect(r.r.constructor).toEqual(['a'])
+  })
+
+  test('<__proto__> is an own key and leaves the prototype alone', () => {
+    const r = new XMLParser().parse('<r><__proto__><x>1</x></__proto__><a>2</a></r>') as any
+    expect(Object.getPrototypeOf(r.r)).toBe(Object.prototype)
+    expect(Object.keys(r.r)).toEqual(['__proto__', 'a'])
+    expect(Object.getOwnPropertyDescriptor(r.r, '__proto__')?.value).toEqual({ x: 1 })
+    expect(r.r.a).toBe(2)
+  })
+
+  test('repeated <__proto__> becomes an own array', () => {
+    const r = new XMLParser().parse('<r><__proto__>1</__proto__><__proto__>2</__proto__></r>') as any
+    expect(Object.getPrototypeOf(r.r)).toBe(Object.prototype)
+    expect(Object.getOwnPropertyDescriptor(r.r, '__proto__')?.value).toEqual([1, 2])
+  })
+
+  test('top-level <__proto__> keeps the result a plain object', () => {
+    const r = new XMLParser().parse('<__proto__><x>1</x></__proto__>') as any
+    expect(Object.getPrototypeOf(r)).toBe(Object.prototype)
+    expect(r.x).toBeUndefined()
+    expect(Object.keys(r)).toEqual(['__proto__'])
+  })
+
+  test('__proto__ attribute is kept', () => {
+    const r = new XMLParser({ ignoreAttributes: false }).parse('<r __proto__="v">t</r>') as any
+    expect(Object.getOwnPropertyDescriptor(r.r, '@___proto__')?.value).toBe('v')
+  })
+
+  test('__proto__ attribute with empty prefix is an own key', () => {
+    const r = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: '' }).parse('<r __proto__="v"><a>1</a></r>') as any
+    expect(Object.getPrototypeOf(r.r)).toBe(Object.prototype)
+    expect(Object.getOwnPropertyDescriptor(r.r, '__proto__')?.value).toBe('v')
+  })
+
+  test('__proto__ attribute in preserveOrder mode is kept', () => {
+    const r = new XMLParser({ ignoreAttributes: false, preserveOrder: true }).parse('<r __proto__="v"/>') as any
+    expect(Object.getOwnPropertyDescriptor(r[0][':@'], '@___proto__')?.value).toBe('v')
+  })
+
+  test('__proto__ pseudo-attribute in the XML declaration is kept', () => {
+    const r = new XMLParser({ piPropName: '?pi' }).parse('<?xml version="1.0" __proto__="v"?><r>v</r>') as any
+    const decl = r['?pi'].xml
+    expect(Object.getPrototypeOf(decl)).toBe(Object.prototype)
+    expect(Object.getOwnPropertyDescriptor(decl, '__proto__')?.value).toBe('v')
+    expect(decl.version).toBe('1.0')
+  })
+
+  test('global Object.prototype is never touched', () => {
+    new XMLParser({ ignoreAttributes: false, attributeNamePrefix: '' }).parse('<r __proto__="v"><__proto__><x>1</x></__proto__></r>')
+    expect(({} as any).x).toBeUndefined()
+    expect(Object.getPrototypeOf({})).toBe(Object.prototype)
+  })
+})
+
 describe('XMLParser - performance', () => {
   test('parses 1000 items under 100ms', () => {
     let xml = '<r>'
