@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { EntityDecoder, encodeEntities } from '../src/entities'
+import { XMLParser } from '../src/parser'
 
 // ============================================================================
 // EntityDecoder
@@ -262,6 +263,36 @@ describe('EntityDecoder', () => {
       const d = new EntityDecoder()
       d.addEntity('star', '★')
       expect(d.decodeEntities('&star;')).toBe('★')
+    })
+  })
+
+  describe('names that match Object.prototype members', () => {
+    const names = ['constructor', 'toString', 'valueOf', 'hasOwnProperty', '__proto__']
+
+    test('keeps them as written, like any unknown entity', () => {
+      const d = new EntityDecoder()
+      for (const n of names)
+        expect(d.decodeEntities(`&${n};`)).toBe(`&${n};`)
+    })
+
+    test('keeps them as written with HTML entities enabled', () => {
+      const d = new EntityDecoder(true)
+      for (const n of names)
+        expect(d.decodeEntities(`&${n};`)).toBe(`&${n};`)
+      expect(d.decodeEntities('&nbsp;&toString;')).toBe(' &toString;')
+    })
+
+    test('decodes custom entities with these names', () => {
+      const d = new EntityDecoder()
+      d.addEntity('constructor', 'C')
+      d.addEntity('__proto__', 'P')
+      expect(d.decodeEntities('&constructor;&__proto__;&amp;')).toBe('CP&')
+    })
+
+    test('XMLParser.parse keeps them in text and attribute values', () => {
+      const parser = new XMLParser({ ignoreAttributes: false })
+      expect(parser.parse('<a>&constructor;</a>')).toEqual({ a: '&constructor;' })
+      expect(parser.parse('<a b="&__proto__;"/>')).toEqual({ a: { '@_b': '&__proto__;' } })
     })
   })
 
